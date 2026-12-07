@@ -71,6 +71,13 @@
   .grand .gc b { font-size: 30px; font-weight: 800; }
   .grand .gc small { font-size: 15px; font-weight: 700; }
   .grand .gn { font-size: 12px; opacity: .9; }
+  .grand .gr { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 8px; background: #fff; color: var(--ink); border-radius: 12px; padding: 6px 12px; }
+  .grand .gr img { width: 64px; height: 54px; flex: 0 0 64px; }
+  .grand .gr .rt { text-align: left; line-height: 1.2; }
+  .grand .gr .rl { font-size: 12px; font-weight: 700; color: var(--sub); }
+  .grand .gr b { font-size: 30px; font-weight: 800; color: #b3261e; }
+  .grand .gr small { font-size: 15px; font-weight: 700; }
+  .grand .gr .rn { font-size: 11px; color: var(--sub); }
   .item .th { flex: 0 0 64px; width: 64px; height: 48px; border-radius: 8px; object-fit: cover; background: #eee; }
   .shot { display: block; width: 100%; border-radius: 12px; margin-top: 12px; }
   .zoom-bg { position: fixed; inset: 0; background: #000; z-index: 30; overflow: auto; -webkit-overflow-scrolling: touch; display: flex; align-items: center; justify-content: center; }
@@ -103,7 +110,8 @@
 </div></header>
 
 <div class="wrap">
-  <div class="grand"><div class="gl">これまでに走った距離</div><div class="gk"><span id="grand-km">0</span><small>km</small></div><div class="gs" id="grand-sub"></div><div class="gc"><span>🔥 消費カロリー</span><b id="grand-kcal">0</b><small>kcal</small></div><div class="gn" id="grand-kn"></div></div>
+  <div class="grand"><div class="gl">これまでに走った距離</div><div class="gk"><span id="grand-km">0</span><small>km</small></div><div class="gs" id="grand-sub"></div><div class="gc"><span>🔥 消費カロリー</span><b id="grand-kcal">0</b><small>kcal</small></div><div class="gn" id="grand-kn"></div>
+    <div class="gr hide" id="grand-ramen"><img src="ramen.svg" alt="ラーメン"><div class="rt"><div class="rl">ラーメンにすると</div><div><b id="ramen-n">0</b><small>杯ぶん</small></div><div class="rn">1杯 約500kcal として</div></div></div></div>
   <div class="weeknav">
     <button id="prev" aria-label="前の週">‹</button>
     <div class="mid"><div class="wk" id="wk"></div><div class="dt" id="dt"></div></div>
@@ -349,6 +357,8 @@
     $('grand-km').textContent = round1(g.km).toFixed(1);
     var kc = 0; remote.forEach(function (x) { if (x && typeof x.kcal === 'number') kc += x.kcal; });
     $('grand-kcal').textContent = kc.toLocaleString();
+    $('grand-ramen').classList.toggle('hide', !kc);
+    $('ramen-n').textContent = round1(kc / 500).toFixed(1);
     $('grand-kn').textContent = kc ? 'ごはん茶わん約' + Math.round(kc / 234) + '杯ぶん（1杯 約234kcal）' : '';
     $('grand-sub').textContent = g.count ? g.count + '回走りました' + (g.est ? '（目安ふくむ）' : '') + '・本番の21.1kmの' + round1(g.km / 21.0975).toFixed(1) + '倍' : 'まだ記録がありません';
     renderAll(cur);
