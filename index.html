@@ -61,6 +61,20 @@
   .pace { width: 100%; border-collapse: collapse; font-size: 14px; }
   .pace th, .pace td { border: 1px solid #ddd; padding: 6px 2px; text-align: center; }
   .pace th { background: #f0f0f0; font-size: 12px; }
+  .grand { background: var(--pink); color: #fff; border-radius: 16px; padding: 12px 16px 14px; margin: 12px 0 4px; text-align: center; }
+  .grand .gl { font-size: 13px; font-weight: 700; opacity: .95; }
+  .grand .gk { font-size: 54px; font-weight: 800; line-height: 1.05; letter-spacing: -1px; }
+  .grand .gk small { font-size: 22px; font-weight: 700; margin-left: 4px; }
+  .grand .gs { font-size: 13px; opacity: .95; }
+  .item .th { flex: 0 0 64px; width: 64px; height: 48px; border-radius: 8px; object-fit: cover; background: #eee; }
+  .shot { display: block; width: 100%; border-radius: 12px; margin-top: 12px; }
+  .zoom-bg { position: fixed; inset: 0; background: #000; z-index: 30; overflow: auto; -webkit-overflow-scrolling: touch; display: flex; align-items: center; justify-content: center; }
+  .zoom-bg img { max-width: 100%; max-height: 100%; }
+  .zoom-bg img.big { max-width: none; max-height: none; width: 220%; }
+  .zoom-bg.bm { display: block; }
+  .zoom-bg.bm img { display: block; margin-top: 60px; }
+  .zoom-x { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 12px; z-index: 31; width: 44px; height: 44px; border: 0; border-radius: 999px; background: rgba(255,255,255,.85); font-size: 22px; }
+  .zoom-tip { position: fixed; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); text-align: center; color: #ccc; font-size: 13px; z-index: 31; pointer-events: none; }
   .hide { display: none !important; }
   .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
   .sheet { background: #fff; width: 100%; max-width: 560px; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); max-height: 92vh; overflow: auto; }
@@ -84,6 +98,7 @@
 </div></header>
 
 <div class="wrap">
+  <div class="grand"><div class="gl">これまでに走った距離</div><div class="gk"><span id="grand-km">0</span><small>km</small></div><div class="gs" id="grand-sub"></div></div>
   <div class="weeknav">
     <button id="prev" aria-label="前の週">‹</button>
     <div class="mid"><div class="wk" id="wk"></div><div class="dt" id="dt"></div></div>
@@ -125,6 +140,9 @@
 
 <div class="sheet-bg hide" id="sheet-bg"><div class="sheet" id="sheet"></div></div>
 <div class="toast hide" id="toast"></div>
+<div class="zoom-bg hide" id="zoom"><img id="zoom-img" alt="マシンの画面の写真"></div>
+<button class="zoom-x hide" id="zoom-x" aria-label="閉じる">✕</button>
+<div class="zoom-tip hide" id="zoom-tip">写真を触ると、もっと大きくなります</div>
 
 <script src="plan.js"></script>
 <script>
@@ -182,7 +200,7 @@
     remote.filter(function (r) { return r && r.date && weekOf(parseDate(r.date)) === i; })
       .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; })
       .forEach(function (r) {
-        var rec = { date: r.date, min: r.min, time: r.time, km: r.km, memo: r.memo, speed: r.speed, outdoor: r.outdoor, photo: true, id: r.id, menu: MENU[r.menu] ? r.menu : 'extra' };
+        var rec = { date: r.date, min: r.min, time: r.time, km: r.km, memo: r.memo, speed: r.speed, outdoor: r.outdoor, photo: true, id: r.id, img: r.img, menu: MENU[r.menu] ? r.menu : 'extra' };
         if (rec.menu !== 'extra' && PLAN.weeks[i][rec.menu] && !out[rec.menu]) out[rec.menu] = rec; else out.extra.push(rec);
       });
     ['long', 'pace', 'easy'].forEach(function (k) {
@@ -275,6 +293,12 @@
     if (r.outdoor && r.km > 0 && r.min > 0) { var sec = Math.round(r.min * 60 / r.km); return '1km ' + Math.floor(sec / 60) + '分' + pad(sec % 60) + '秒'; }
     return typeof r.speed === 'number' ? r.speed.toFixed(1) + 'km/h' : '';
   }
+  function thumb(d) { return d && d.img ? '<img class="th" src="' + esc(d.img) + '" data-img="' + esc(d.img) + '" alt="写真" loading="lazy">' : ''; }
+  function grandTotal() {
+    var km = 0, est = false, count = 0;
+    for (var i = 0; i < N; i++) { var x = weekTotal(i); km += x.km; est = est || x.est; count += x.count; }
+    return { km: km, est: est, count: count };
+  }
   function render() {
     var t = today(), cur = clampWeek(weekOf(t)), w = PLAN.weeks[view], l = mlog(view), ws = weekStart(view);
     $('h-title').textContent = PLAN.title + ' 練習メニュー';
@@ -299,20 +323,23 @@
       if (!p) { h += '<div class="item none"><div class="chk" style="border-style:dashed"></div><div class="bd"><div class="nm">' + MENU[k].mark + ' ' + MENU[k].name + '</div><div class="mn">なし</div></div></div>'; return; }
       h += '<button class="item' + (d ? ' done' : '') + '" data-k="' + k + '"' + (d && d.photo ? ' data-r="' + esc(d.id) + '"' : '') + '><div class="chk">' + (d ? '✓' : '') + '</div><div class="bd">' +
         '<div class="nm">' + MENU[k].mark + ' ' + MENU[k].name + tags + '</div><div class="mn">' + esc(planText(w, k)) + '</div>' +
-        (d ? '<div class="dn">' + esc(recLine(d)) + '</div>' : (sub ? '<div class="nm" style="font-weight:400">' + esc(sub) + '</div>' : '')) + '</div></button>';
+        (d ? '<div class="dn">' + esc(recLine(d)) + '</div>' : (sub ? '<div class="nm" style="font-weight:400">' + esc(sub) + '</div>' : '')) + '</div>' + thumb(d) + '</button>';
     });
     l.extra.forEach(function (d) {
       var at = d.photo ? 'data-r="' + esc(d.id) + '"' : 'data-k="' + d.lk + '"' + (d.li != null ? ' data-i="' + d.li + '"' : '');
       var mn = d.photo && speedText(d) ? speedText(d) + ' × ' + minText(d) : PLAN.extra.label;
       h += '<button class="item done" ' + at + '><div class="chk">✓</div><div class="bd"><div class="nm">' +
         (d.photo && d.menu !== 'extra' ? MENU[d.menu].mark + ' ' + MENU[d.menu].name + '（この週2回目）' : MENU.extra.mark + ' ' + MENU.extra.name) +
-        '</div><div class="mn">' + esc(mn) + '</div><div class="dn">' + esc(recLine(d)) + '</div></div></button>';
+        '</div><div class="mn">' + esc(mn) + '</div><div class="dn">' + esc(recLine(d)) + '</div></div>' + thumb(d) + '</button>';
     });
     $('items').innerHTML = h;
 
     var tot = weekTotal(view);
     $('tot').textContent = round1(tot.km).toFixed(1);
     $('totn').textContent = tot.count ? '（' + tot.count + '回' + (tot.est ? '・目安ふくむ' : '') + '）' : '';
+    var g = grandTotal();
+    $('grand-km').textContent = round1(g.km).toFixed(1);
+    $('grand-sub').textContent = g.count ? g.count + '回走りました' + (g.est ? '（目安ふくむ）' : '') + '・本番の21.1kmの' + round1(g.km / 21.0975).toFixed(1) + '倍' : 'まだ記録がありません';
     renderAll(cur);
   }
   function weekTotal(i) {
@@ -373,10 +400,16 @@
     $('sheet').innerHTML = '<h3>' + MENU[k].mark + ' ' + MENU[k].name + '</h3><div class="plan">写真から付けた記録 📷</div>' +
       '<table class="pace"><tr><th>走った日</th><th>時間</th><th>距離</th><th>速さ</th></tr><tr><td>' + md(parseDate(r.date)) + '</td><td>' + esc(minText(r)) + '</td><td>' + esc(r.km) + 'km</td><td>' + esc(speedText(r)) + '</td></tr></table>' +
       (r.memo ? '<div style="margin-top:10px;font-size:14px">メモ：' + esc(r.memo) + '</div>' : '') +
+      (r.img ? '<img class="shot" src="' + esc(r.img) + '" data-img="' + esc(r.img) + '" alt="マシンの画面の写真"><div style="font-size:12px;color:#666;margin-top:4px">写真を触ると大きく見えます</div>' : '') +
       '<div style="font-size:13px;color:#666;margin:12px 0 4px">直したい・消したいときは、Claude に「' + md(parseDate(r.date)) + 'の記録を直して」と言ってください。</div><button class="sub2" id="s-close">閉じる</button>';
     $('sheet-bg').classList.remove('hide');
     $('s-close').onclick = closeSheet;
   }
+  function openZoom(src) {
+    var im = $('zoom-img'); im.classList.remove('big'); $('zoom').classList.remove('bm'); im.src = src;
+    ['zoom', 'zoom-x', 'zoom-tip'].forEach(function (id) { $(id).classList.remove('hide'); });
+  }
+  function closeZoom() { ['zoom', 'zoom-x', 'zoom-tip'].forEach(function (id) { $(id).classList.add('hide'); }); $('zoom-img').removeAttribute('src'); }
   function closeSheet() { $('sheet-bg').classList.add('hide'); $('sheet').innerHTML = ''; }
   var toastTimer;
   function toast(s) { var e = $('toast'); e.textContent = s; e.classList.remove('hide'); clearTimeout(toastTimer); toastTimer = setTimeout(function () { e.classList.add('hide'); }, 2200); }
@@ -435,6 +468,7 @@
   $('back').onclick = function () { view = clampWeek(weekOf(today())); render(); };
   $('add').onclick = function () { openSheet('extra', null); };
   $('items').onclick = function (e) {
+    if (e.target.dataset && e.target.dataset.img) { e.stopPropagation(); openZoom(e.target.dataset.img); return; }
     var b = e.target.closest('button.item'); if (!b) return;
     if (b.dataset.r) { openPhoto(b.dataset.r); return; }
     openSheet(b.dataset.k, b.dataset.i != null ? +b.dataset.i : null);
@@ -443,7 +477,10 @@
   $('all-b').onclick = function (e) { var tr = e.target.closest('tr'); if (!tr) return; view = +tr.dataset.w; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('b-copy').onclick = function () { copyText(exportText()); };
   $('b-restore').onclick = openRestore;
-  $('sheet-bg').onclick = function (e) { if (e.target === this) closeSheet(); };
+  $('sheet-bg').onclick = function (e) { if (e.target === this) { closeSheet(); return; } if (e.target.dataset && e.target.dataset.img) openZoom(e.target.dataset.img); };
+  $('zoom-img').onclick = function (e) { e.stopPropagation(); this.classList.toggle('big'); $('zoom').classList.toggle('bm', this.classList.contains('big')); $('zoom-tip').textContent = this.classList.contains('big') ? 'もう一度触ると、元の大きさに戻ります' : '写真を触ると、もっと大きくなります'; };
+  $('zoom').onclick = closeZoom;
+  $('zoom-x').onclick = closeZoom;
   $('rules').innerHTML = PLAN.rules.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('');
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { render(); loadRemote(); } });
   render();

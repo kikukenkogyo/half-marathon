@@ -14,7 +14,8 @@
  *     "km":    6.86,           // 必須：距離
  *     "speed": 9.0,            // マシンの速度（km/h）。外で走った日は書かない（時間と距離から計算する）
  *     "menu":  "easy",         // long(①) / pace(②) / easy(③) / extra(④)。省略すると速度と時間から自動で決める
- *     "memo":  ""              // 体調・気づき（省略可）
+ *     "memo":  "",             // 体調・気づき（省略可）
+ *     "photo": "C:/…/写真.jpg"  // マシンの画面の写真（省略可）。小さくして photos/ に置き、アプリで見られるようにする
  *   }
  *
  * 追加先は records.json（アプリが開くたびに読みに行くファイル）。index.html と plan.js は触らない。
@@ -124,7 +125,7 @@ for (const x of list.slice().sort((a, b) => String(a.date).localeCompare(String(
   const memo = String(x.memo ?? '').trim();
   if (memo) rec.memo = memo;
   records.push(rec);
-  added.push({ rec, week });
+  added.push({ rec, week, photo: x.photo ? String(x.photo) : '' });
 }
 
 records.sort((a, b) => a.date.localeCompare(b.date));
@@ -137,6 +138,7 @@ if (noGit) { console.log('（--no-git のため git 操作はしていません�
 
 try {
   git(['add', 'records.json']);
+  if (photoAdded) git(['add', 'photos']);
   const subject = added.length === 1 ? `走った記録を追加: ${added[0].rec.date}` : `走った記録を追加: ${added.length}件`;
   git(['commit', '-m', `${subject}\n\nCo-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`]);
 } catch (e) {
