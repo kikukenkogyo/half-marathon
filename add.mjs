@@ -14,6 +14,7 @@
  *     "km":    6.86,           // 必須：距離
  *     "speed": 9.0,            // マシンの速度（km/h）。外で走った日は書かない（時間と距離から計算する）
  *     "menu":  "easy",         // long(①) / pace(②) / easy(③) / extra(④)。省略すると速度と時間から自動で決める
+ *     "kcal":  541,            // 消費カロリー（マシンの「カロリー」。省略可）
  *     "memo":  "",             // 体調・気づき（省略可）
  *     "photo": "C:/…/写真.jpg"  // マシンの画面の写真（省略可）。小さくして photos/ に置き、アプリで見られるようにする
  *   }
@@ -122,6 +123,7 @@ for (const x of list.slice().sort((a, b) => String(a.date).localeCompare(String(
 
   const rec = { id: date + '-' + randomBytes(3).toString('hex'), date, menu, min: Math.round(min * 100) / 100, time: timeText(x.time ?? x.min, min), km, speed };
   if (x.speed == null) rec.outdoor = true;
+  if (x.kcal != null && Number(x.kcal) > 0) rec.kcal = Math.round(Number(x.kcal));
   const memo = String(x.memo ?? '').trim();
   if (memo) rec.memo = memo;
   records.push(rec);
@@ -132,7 +134,7 @@ records.sort((a, b) => a.date.localeCompare(b.date));
 writeFileSync(DATA, JSON.stringify(records, null, 2) + '\n', 'utf8');
 
 console.log(`記録しました（${added.length}件）:`);
-for (const { rec, week } of added) console.log(`  ・${rec.date}（第${week + 1}週） ${MENU[rec.menu]} / ${rec.time} / ${rec.km}km / ${rec.speed.toFixed(1)}km/h`);
+for (const { rec, week } of added) console.log(`  ・${rec.date}（第${week + 1}週） ${MENU[rec.menu]} / ${rec.time} / ${rec.km}km / ${rec.speed.toFixed(1)}km/h${rec.kcal ? ' / ' + rec.kcal + 'kcal' : ''}`);
 
 if (noGit) { console.log('（--no-git のため git 操作はしていません）'); process.exit(0); }
 

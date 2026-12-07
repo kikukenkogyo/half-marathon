@@ -66,6 +66,11 @@
   .grand .gk { font-size: 54px; font-weight: 800; line-height: 1.05; letter-spacing: -1px; }
   .grand .gk small { font-size: 22px; font-weight: 700; margin-left: 4px; }
   .grand .gs { font-size: 13px; opacity: .95; }
+  .grand .gc { display: flex; justify-content: center; align-items: baseline; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.4); }
+  .grand .gc span { font-size: 13px; font-weight: 700; }
+  .grand .gc b { font-size: 30px; font-weight: 800; }
+  .grand .gc small { font-size: 15px; font-weight: 700; }
+  .grand .gn { font-size: 12px; opacity: .9; }
   .item .th { flex: 0 0 64px; width: 64px; height: 48px; border-radius: 8px; object-fit: cover; background: #eee; }
   .shot { display: block; width: 100%; border-radius: 12px; margin-top: 12px; }
   .zoom-bg { position: fixed; inset: 0; background: #000; z-index: 30; overflow: auto; -webkit-overflow-scrolling: touch; display: flex; align-items: center; justify-content: center; }
@@ -98,7 +103,7 @@
 </div></header>
 
 <div class="wrap">
-  <div class="grand"><div class="gl">これまでに走った距離</div><div class="gk"><span id="grand-km">0</span><small>km</small></div><div class="gs" id="grand-sub"></div></div>
+  <div class="grand"><div class="gl">これまでに走った距離</div><div class="gk"><span id="grand-km">0</span><small>km</small></div><div class="gs" id="grand-sub"></div><div class="gc"><span>🔥 消費カロリー</span><b id="grand-kcal">0</b><small>kcal</small></div><div class="gn" id="grand-kn"></div></div>
   <div class="weeknav">
     <button id="prev" aria-label="前の週">‹</button>
     <div class="mid"><div class="wk" id="wk"></div><div class="dt" id="dt"></div></div>
@@ -112,7 +117,7 @@
   <button class="add" id="add">＋ ④ 軽く走る日を足す（4回目から）</button>
   <div style="font-size:12px;color:#666;margin:-4px 2px 10px">📷 マシンの画面の写真を Claude に送ると、ここに自動で付きます</div>
 
-  <div class="card total"><span>この週の合計</span><span><b id="tot">0</b> km <small id="totn"></small></span></div>
+  <div class="card total"><span>この週の合計</span><span><b id="tot">0</b> km<small id="totk"></small> <small id="totn"></small></span></div>
 
   <div class="btns">
     <button id="b-all">全部の週を見る</button>
@@ -200,7 +205,7 @@
     remote.filter(function (r) { return r && r.date && weekOf(parseDate(r.date)) === i; })
       .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; })
       .forEach(function (r) {
-        var rec = { date: r.date, min: r.min, time: r.time, km: r.km, memo: r.memo, speed: r.speed, outdoor: r.outdoor, photo: true, id: r.id, img: r.img, menu: MENU[r.menu] ? r.menu : 'extra' };
+        var rec = { date: r.date, min: r.min, time: r.time, km: r.km, memo: r.memo, speed: r.speed, outdoor: r.outdoor, photo: true, id: r.id, img: r.img, kcal: r.kcal, menu: MENU[r.menu] ? r.menu : 'extra' };
         if (rec.menu !== 'extra' && PLAN.weeks[i][rec.menu] && !out[rec.menu]) out[rec.menu] = rec; else out.extra.push(rec);
       });
     ['long', 'pace', 'easy'].forEach(function (k) {
@@ -280,6 +285,7 @@
     var s = md(parseDate(r.date)) + ' 済';
     if (r.time || typeof r.min === 'number') s += '・' + minText(r);
     if (typeof r.km === 'number') s += '・' + r.km + 'km';
+    if (typeof r.kcal === 'number') s += '・' + r.kcal + 'kcal';
     if (r.photo) s += ' 📷';
     return s;
   }
@@ -336,9 +342,14 @@
 
     var tot = weekTotal(view);
     $('tot').textContent = round1(tot.km).toFixed(1);
+    var wk = 0; remote.forEach(function (x) { if (x && typeof x.kcal === 'number' && weekOf(parseDate(x.date)) === view) wk += x.kcal; });
+    $('totk').textContent = wk ? '・' + wk.toLocaleString() + 'kcal' : '';
     $('totn').textContent = tot.count ? '（' + tot.count + '回' + (tot.est ? '・目安ふくむ' : '') + '）' : '';
     var g = grandTotal();
     $('grand-km').textContent = round1(g.km).toFixed(1);
+    var kc = 0; remote.forEach(function (x) { if (x && typeof x.kcal === 'number') kc += x.kcal; });
+    $('grand-kcal').textContent = kc.toLocaleString();
+    $('grand-kn').textContent = kc ? 'ごはん茶わん約' + Math.round(kc / 234) + '杯ぶん（1杯 約234kcal）' : '';
     $('grand-sub').textContent = g.count ? g.count + '回走りました' + (g.est ? '（目安ふくむ）' : '') + '・本番の21.1kmの' + round1(g.km / 21.0975).toFixed(1) + '倍' : 'まだ記録がありません';
     renderAll(cur);
   }
@@ -398,7 +409,7 @@
     var r = null; remote.forEach(function (x) { if (x && x.id === id) r = x; }); if (!r) return;
     var k = MENU[r.menu] ? r.menu : 'extra';
     $('sheet').innerHTML = '<h3>' + MENU[k].mark + ' ' + MENU[k].name + '</h3><div class="plan">写真から付けた記録 📷</div>' +
-      '<table class="pace"><tr><th>走った日</th><th>時間</th><th>距離</th><th>速さ</th></tr><tr><td>' + md(parseDate(r.date)) + '</td><td>' + esc(minText(r)) + '</td><td>' + esc(r.km) + 'km</td><td>' + esc(speedText(r)) + '</td></tr></table>' +
+      '<table class="pace"><tr><th>走った日</th><th>時間</th><th>距離</th><th>速さ</th>' + (r.kcal ? '<th>カロリー</th>' : '') + '</tr><tr><td>' + md(parseDate(r.date)) + '</td><td>' + esc(minText(r)) + '</td><td>' + esc(r.km) + 'km</td><td>' + esc(speedText(r)) + '</td>' + (r.kcal ? '<td>' + esc(r.kcal) + 'kcal</td>' : '') + '</tr></table>' +
       (r.memo ? '<div style="margin-top:10px;font-size:14px">メモ：' + esc(r.memo) + '</div>' : '') +
       (r.img ? '<img class="shot" src="' + esc(r.img) + '" data-img="' + esc(r.img) + '" alt="マシンの画面の写真"><div style="font-size:12px;color:#666;margin-top:4px">写真を触ると大きく見えます</div>' : '') +
       '<div style="font-size:13px;color:#666;margin:12px 0 4px">直したい・消したいときは、Claude に「' + md(parseDate(r.date)) + 'の記録を直して」と言ってください。</div><button class="sub2" id="s-close">閉じる</button>';
