@@ -133,6 +133,18 @@ for (const x of list.slice().sort((a, b) => String(a.date).localeCompare(String(
 records.sort((a, b) => a.date.localeCompare(b.date));
 writeFileSync(DATA, JSON.stringify(records, null, 2) + '\n', 'utf8');
 
+// 写真があれば photo.py で小さくして photos/<id>.jpg に置き、records.json に "img" を書く
+let photoAdded = false;
+for (const { rec, photo } of added) {
+  if (!photo) continue;
+  try {
+    execFileSync('python', [join(REPO, 'photo.py'), rec.id, photo], { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    photoAdded = true;
+  } catch (e) {
+    console.error(`写真を付けられませんでした（${rec.date}）: ` + (e.stderr || e.message) + '  → あとで python photo.py <id> <写真> で付けられます');
+  }
+}
+
 console.log(`記録しました（${added.length}件）:`);
 for (const { rec, week } of added) console.log(`  ・${rec.date}（第${week + 1}週） ${MENU[rec.menu]} / ${rec.time} / ${rec.km}km / ${rec.speed.toFixed(1)}km/h${rec.kcal ? ' / ' + rec.kcal + 'kcal' : ''}`);
 
