@@ -31,6 +31,21 @@ window.PLAN = {
     { phase: "疲れを抜く", long: null,                      pace: { speed: 10.6, min: 15 }, easy: { min: 35, label: "9.0km/h × 30〜40分（軽く）" },
       restDays: ["2027-03-26", "2027-03-27"], note: "金・土は休み。28日（日）が本番" }
   ],
+  // 体の記録（InBody）。2週間ごとの日曜に測る（2026-12-20 決定）。目標を変えるときは goal の数字を直す
+  // schedule: 測る予定の日（数日ずれても大丈夫。判定は測った日で計算する）。goalDate: 最後の測定＝目標の日
+  // dir: down = 下げたい / keep = 減らさない。tol = 目標の線からこれ以内なら「もう少し」
+  body: {
+    every: "2週間ごと（日曜・走る前）",
+    schedule: ["2027-01-03", "2027-01-17", "2027-01-31", "2027-02-14", "2027-02-28", "2027-03-14", "2027-03-21"],
+    goalDate: "2027-03-21",
+    items: [
+      { key: "weight",   name: "体重",         unit: "kg", dir: "down", goal: 69.0, tol: 0.5, why: "InBodyの適正体重" },
+      { key: "fatPct",   name: "体脂肪率",     unit: "%",  dir: "down", goal: 18.0, tol: 0.5, why: "標準（20%以下）の中に入る" },
+      { key: "fatMass",  name: "体脂肪量",     unit: "kg", dir: "down", goal: 12.4, tol: 0.4, why: "脂肪を約3kg落とす" },
+      { key: "muscle",   name: "筋肉量",       unit: "kg", dir: "keep", goal: 53.7, tol: 0.5, why: "減らさない（走って体重を落とすと筋肉も落ちやすい）" },
+      { key: "visceral", name: "内臓脂肪",     unit: "",   dir: "down", goal: 5,    tol: 0.5, why: "レベル6 → 5" }
+    ]
+  },
   rules: [
     "①と②は2日続けてやらない（続く日はどちらかを③に）",
     "①は速度を上げない。時間を延ばすだけ",

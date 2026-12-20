@@ -1,0 +1,15 @@
+[
+  {
+    "date": "2026-12-20",
+    "weight": 72.3,
+    "muscle": 53.7,
+    "fatMass": 15.4,
+    "fatPct": 21.3,
+    "bmi": 23.1,
+    "visceral": 6,
+    "bmr": 1600,
+    "smm": 31.9,
+    "waist": 87.5,
+    "score": 73
+  }
+]

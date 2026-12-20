@@ -100,6 +100,33 @@
   .party i { position: absolute; top: -12px; width: 7px; height: 12px; border-radius: 2px; animation: fall 2.6s ease-in 2 forwards; opacity: 0; }
   @keyframes fall { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(110px) rotate(540deg); opacity: 0; } }
   .pbmark { display: inline-block; font-size: 11px; font-weight: 800; color: #6b4e00; background: #ffd54f; border-radius: 999px; padding: 0 7px; margin-left: 4px; vertical-align: 1px; }
+  .bodyc .bh { display: flex; justify-content: space-between; align-items: baseline; }
+  .bodyc .bh b { font-size: 16px; }
+  .bodyc .bh span { font-size: 12px; color: var(--sub); }
+  .verdict { border-radius: 10px; padding: 8px 10px; margin: 8px 0 6px; font-weight: 800; font-size: 16px; }
+  .verdict small { display: block; font-weight: 400; font-size: 13px; margin-top: 2px; }
+  .lv-start { background: #e8f1fb; color: #134a7c; }
+  .lv-ok { background: #e3f5e8; color: #1d6b3a; }
+  .lv-mid { background: #fff6dd; color: #7a5200; }
+  .lv-bad { background: #fde4e1; color: #9b2218; }
+  .bnext { font-size: 13px; color: var(--sub); margin-bottom: 8px; }
+  table.bt { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.bt th { font-size: 11px; color: var(--sub); font-weight: 700; padding: 4px 2px; border-bottom: 1px solid #ddd; }
+  table.bt td { padding: 7px 2px; border-bottom: 1px solid #eee; text-align: center; }
+  table.bt td.nm { text-align: left; font-weight: 700; white-space: nowrap; }
+  table.bt td.now b { font-size: 16px; }
+  table.bt td.now small { display: block; font-size: 11px; }
+  .up-good { color: var(--ok); } .up-bad { color: #c0392b; } .up-flat { color: var(--sub); }
+  .pill { display: inline-block; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+  .tabs { display: flex; gap: 4px; margin: 12px 0 4px; }
+  .tabs button { flex: 1; padding: 7px 2px; border: 1px solid var(--line); background: #fff; border-radius: 9px; font: inherit; font-size: 12px; font-weight: 700; color: var(--sub); }
+  .tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .chart svg { display: block; width: 100%; height: auto; }
+  .chart .cap { font-size: 11px; color: var(--sub); text-align: center; }
+  .runlink { background: #f6f6f8; border-radius: 10px; padding: 8px 10px; margin-top: 10px; font-size: 13px; }
+  .runlink b { font-size: 15px; }
+  .advice { font-size: 14px; margin-top: 10px; }
+  .advice li { margin: 3px 0; }
   .hide { display: none !important; }
   .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
   .sheet { background: #fff; width: 100%; max-width: 560px; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); max-height: 92vh; overflow: auto; }
@@ -127,6 +154,7 @@
     <div class="gr hide" id="grand-ramen"><img src="ramen.svg" alt="ラーメン"><div class="rt"><div class="rl">ラーメンにすると</div><div><b id="ramen-n">0</b><small>杯ぶん</small></div><div class="rn">1杯 約500kcal として</div></div></div></div>
   <div class="party hide" id="party"></div>
   <div class="pb hide" id="pb"><div class="pt">🏆 自己ベスト</div><div class="tiles" id="pb-tiles"></div></div>
+  <div class="card bodyc hide" id="body"></div>
   <div class="weeknav">
     <button id="prev" aria-label="前の週">‹</button>
     <div class="mid"><div class="wk" id="wk"></div><div class="dt" id="dt"></div></div>
@@ -395,6 +423,7 @@
     $('grand-kn').textContent = kc ? 'ごはん茶わん約' + Math.round(kc / 234) + '杯ぶん（1杯 約234kcal）' : '';
     $('grand-sub').textContent = g.count ? g.count + '回走りました' + (g.est ? '（目安ふくむ）' : '') + '・本番の21.1kmの' + round1(g.km / 21.0975).toFixed(1) + '倍' : 'まだ記録がありません';
     renderBest(t);
+    renderBody(t);
     renderAll(cur);
   }
   function renderBest(t) {
@@ -430,6 +459,153 @@
         '</td><td>' + (l.extra.length ? '<span class="y">' + l.extra.length + '</span>' : '<span class="n">・</span>') + '</td><td>' + (tot.count ? round1(tot.km).toFixed(1) : '') + '</td></tr>';
     }
     $('all-b').innerHTML = h;
+  }
+
+  // ---- 体の記録（InBody。body.json。2週間ごとに測った結果を Claude が足す） ----
+  var BCFG = PLAN.body, BKEY = 'hm-body-v1', body = [], bodyTab = 'weight';
+  try { body = JSON.parse(localStorage.getItem(BKEY)) || []; } catch (e) { body = []; }
+  if (!Array.isArray(body)) body = [];
+  function loadBody() {
+    if (!window.fetch || !BCFG) return;
+    fetch('body.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (a) { if (!Array.isArray(a)) return; body = a; try { localStorage.setItem(BKEY, JSON.stringify(a)); } catch (e) {} render(); })
+      .catch(function () {});
+  }
+  var FAT_KCAL = 7200;   // 体の脂肪1kg ≒ 7,200kcal
+  function bItem(k) { var o = null; BCFG.items.forEach(function (x) { if (x.key === k) o = x; }); return o; }
+  function bList() { return body.filter(function (m) { return m && m.date; }).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }); }
+  function nfix(v, k) { return typeof v !== 'number' ? '－' : (k === 'visceral' || k === 'bmr' || k === 'score') ? String(Math.round(v)) : v.toFixed(1); }
+  // その日の「目標の線」の値（最初の測定 → goalDate のゴールまで、まっすぐ）
+  function target(it, ds) {
+    var L = bList(); if (!L.length) return it.goal;
+    var s = L[0][it.key]; if (typeof s !== 'number' || it.dir === 'keep') return it.goal;
+    var a = parseDate(L[0].date), g = parseDate(BCFG.goalDate), f = Math.max(0, Math.min(1, dayDiff(parseDate(ds), a) / dayDiff(g, a)));
+    return Math.round((s + (it.goal - s) * f) * 10) / 10;
+  }
+  // 判定：start = 最初の測定 / ok = 目標の線より良い / mid = あと少し・よい方へ動いている / bad = 要注意
+  var LV = { start: 'スタート', ok: '順調', mid: 'もう少し', bad: '要注意' };
+  function judgeB(it, m, prev, first) {
+    var v = m[it.key]; if (typeof v !== 'number') return null;
+    if (m.date === first.date) return 'start';
+    var tg = target(it, m.date), gap = it.dir === 'down' ? v - tg : tg - v;
+    if (gap <= 0.001) return 'ok';
+    var better = prev && typeof prev[it.key] === 'number' && (it.dir === 'down' ? v < prev[it.key] - 0.05 : v > prev[it.key] + 0.05);
+    if (gap <= it.tol + 0.001 || (it.dir !== 'keep' && better)) return 'mid';
+    return 'bad';
+  }
+  function nextMeasure(t) {
+    var L = bList(), last = L.length ? L[L.length - 1].date : '', td = fmt(t), out = null;
+    (BCFG.schedule || []).forEach(function (s) { if (!out && s >= td && s > last) out = parseDate(s); });
+    return out;
+  }
+  function runsBetween(a, b) {   // a より後〜 b まで（両方 'YYYY-MM-DD'）
+    var km = 0, kc = 0, n = 0;
+    remote.forEach(function (r) { if (r && r.date > a && r.date <= b) { n++; km += r.km || 0; kc += r.kcal || 0; } });
+    return { n: n, km: km, kcal: kc, fat: kc / FAT_KCAL };
+  }
+  function renderBody(t) {
+    var box = $('body'), L = bList();
+    box.classList.toggle('hide', !BCFG || !L.length);
+    if (!BCFG || !L.length) return;
+    var first = L[0], last = L[L.length - 1], prev = L.length > 1 ? L[L.length - 2] : null, nx = nextMeasure(t), goalD = parseDate(BCFG.goalDate);
+    var lv = {}, rows = '';
+    BCFG.items.forEach(function (it) {
+      var v = last[it.key]; if (typeof v !== 'number') return;
+      var j = judgeB(it, last, prev, first); lv[it.key] = j;
+      var ch = '';
+      if (prev && typeof prev[it.key] === 'number') {
+        var d = Math.round((v - prev[it.key]) * 10) / 10, good = it.dir === 'down' ? d < 0 : d > 0;
+        ch = '<small class="' + (d === 0 ? 'up-flat' : good ? 'up-good' : 'up-bad') + '">' + (d > 0 ? '+' : d < 0 ? '−' : '±') + nfix(Math.abs(d), it.key) + '</small>';
+      } else ch = '<small class="up-flat">はじめて</small>';
+      rows += '<tr><td class="nm">' + esc(it.name) + '</td><td class="now"><b>' + nfix(v, it.key) + '</b>' + esc(it.unit) + ch + '</td>' +
+        '<td>' + (nx ? nfix(target(it, fmt(nx)), it.key) + esc(it.unit) : '－') + '</td>' +
+        '<td><b>' + nfix(it.goal, it.key) + '</b>' + esc(it.unit) + (it.dir === 'keep' ? '<small style="display:block;font-size:10px;color:#666">以上</small>' : '') + '</td>' +
+        '<td><span class="pill lv-' + j + '">' + LV[j] + '</span></td></tr>';
+    });
+    // 全体の判定（体重・体脂肪率・筋肉量で決める）
+    var main = ['weight', 'fatPct', 'muscle'].map(function (k) { return lv[k]; }).filter(Boolean), all;
+    if (last.date === first.date) all = 'start';
+    else if (main.indexOf('bad') >= 0) all = 'bad';
+    else if (main.indexOf('mid') >= 0) all = 'mid';
+    else all = 'ok';
+    var head = { start: md(parseDate(last.date)) + ' がスタートです', ok: '順調です。この調子で', mid: 'もう少し。いい方向には動いています', bad: '要注意。目標の線から離れています' }[all];
+    var wG = bItem('weight'), fG = bItem('fatPct');
+    var subTxt = all === 'start'
+      ? (nx ? '次の ' + md(nx) + ' までの目安：体重 ' + nfix(target(wG, fmt(nx)), 'weight') + 'kg・体脂肪率 ' + nfix(target(fG, fmt(nx)), 'fatPct') + '%' : '')
+      : '目標の線（' + md(parseDate(last.date)) + 'の時点）：体重 ' + nfix(target(wG, last.date), 'weight') + 'kg・体脂肪率 ' + nfix(target(fG, last.date), 'fatPct') + '%';
+    // 走りとのつながり
+    var since = runsBetween(last.date, fmt(t)), link = '';
+    link += '<div>' + md(parseDate(last.date)) + 'の測定のあと：<b>' + since.n + '回・' + round1(since.km).toFixed(1) + 'km・' + since.kcal.toLocaleString() + 'kcal</b>（脂肪にすると約' + since.fat.toFixed(1) + 'kgぶん）</div>';
+    if (prev) {
+      var bw = runsBetween(prev.date, last.date), real = Math.round((prev.fatMass - last.fatMass) * 10) / 10;
+      link += '<div style="margin-top:4px">前の測定（' + md(parseDate(prev.date)) + '）から今回まで：走って燃やした脂肪 約' + bw.fat.toFixed(1) + 'kgぶん ／ 実際に減った体脂肪 <b>' + (real >= 0 ? real.toFixed(1) : '+' + Math.abs(real).toFixed(1)) + 'kg</b>' + (real >= 0 ? '' : '（増えた）') + '</div>';
+    }
+    // 最近4週間の走りのペースだと、1か月で脂肪何kgぶん燃やせるか
+    var m28 = runsBetween(fmt(addDays(t, -28)), fmt(t));
+    var monthFat = m28.kcal / FAT_KCAL;
+    // ひとこと
+    var adv = [];
+    if (all === 'start') {
+      adv.push('2週間ごとの日曜、走る前にInBodyで測ると、ここに推移と判定が出ます。最後は ' + md(goalD) + '（本番の1週間前）です。');
+      if (m28.kcal) adv.push('最近4週間の走りで ' + m28.kcal.toLocaleString() + 'kcal（脂肪 約' + monthFat.toFixed(1) + 'kgぶん）燃やしています。目標は4週間で体重 約−1.0kg なので、走りの量はもう足りています。食べる量を増やさなければ届きます。');
+      adv.push('走って体重を落とすと、筋肉も一緒に落ちやすいです。肉・魚・卵・大豆を毎食1品入れます。');
+    } else {
+      if (lv.fatPct === 'bad' || lv.weight === 'bad') adv.push('走りで燃やした分ほど減っていません。夜の炭水化物・お酒・間食が増えていないか見直します。走った日ほど食べたくなるので注意。');
+      if (lv.fatPct === 'mid' || lv.weight === 'mid') adv.push('減ってはいますが、目標の線より少し上です。1日あたり約200kcal（ごはん茶わん軽く1杯）減らせば追いつきます。');
+      if (lv.muscle === 'bad' || lv.muscle === 'mid') adv.push('筋肉量が減っています。肉・魚・卵・大豆を毎食1品。①の長く走る日のあとは、特にしっかり食べます。');
+      if (lv.visceral === 'bad') adv.push('内臓脂肪が下がっていません。お酒と脂っこい食事の回数を見直します。');
+      if (!adv.length) adv.push('目標の線より良いペースです。このまま続ければ ' + md(goalD) + ' に目標に届きます。');
+    }
+    var tabs = BCFG.items.map(function (it) { return '<button data-bt="' + it.key + '"' + (it.key === bodyTab ? ' class="on"' : '') + '>' + esc(it.name) + '</button>'; }).join('');
+    box.innerHTML =
+      '<div class="bh"><b>💪 体の記録（InBody）</b><span>' + esc(BCFG.every) + '</span></div>' +
+      '<div class="verdict lv-' + all + '">' + esc(head) + (subTxt ? '<small>' + esc(subTxt) + '</small>' : '') + '</div>' +
+      '<div class="bnext">' + (nx ? '次の測定 ' + md(nx) + '（あと' + dayDiff(nx, t) + '日）・' : '') + '最後の測定 ' + md(goalD) + '・測った回数 ' + L.length + '回</div>' +
+      '<table class="bt"><tr><th style="text-align:left">項目</th><th>今' + (prev ? '（前回から）' : '') + '</th><th>' + (nx ? md(nx) + 'の目安' : '') + '</th><th>' + md(goalD) + 'の目標</th><th>判定</th></tr>' + rows + '</table>' +
+      '<div class="tabs" id="btabs">' + tabs + '</div><div class="chart">' + chartSvg(bItem(bodyTab) || BCFG.items[0]) + '</div>' +
+      '<div class="runlink">' + link + '</div>' +
+      '<ul class="advice">' + adv.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>' +
+      '<button class="sub2" id="b-bodyall" style="margin-top:0">これまでの測定を全部見る</button>';
+  }
+  // 推移のグラフ：点線 = 目標の線、青い点 = 実際に測った値
+  function chartSvg(it) {
+    var L = bList().filter(function (m) { return typeof m[it.key] === 'number'; }); if (!L.length) return '';
+    var a = parseDate(L[0].date), g = parseDate(BCFG.goalDate), span = Math.max(dayDiff(g, a), dayDiff(parseDate(L[L.length - 1].date), a), 1);
+    var W = 320, H = 150, X0 = 34, X1 = 306, Y0 = 18, Y1 = 122;
+    var vals = L.map(function (m) { return m[it.key]; }).concat([it.goal, L[0][it.key]]);
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), pad0 = Math.max((hi - lo) * 0.25, it.key === 'visceral' ? 1 : 0.5);
+    lo -= pad0; hi += pad0;
+    function x(ds) { return X0 + (X1 - X0) * dayDiff(parseDate(ds), a) / span; }
+    function y(v) { return Y1 - (Y1 - Y0) * (v - lo) / (hi - lo); }
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">';
+    // 測る予定の日（日付は1つおきに書く）
+    [L[0].date].concat(BCFG.schedule || []).forEach(function (ds, i) {
+      var d = parseDate(ds); if (d > g) return;
+      var xd = x(ds);
+      s += '<line x1="' + xd + '" y1="' + Y0 + '" x2="' + xd + '" y2="' + Y1 + '" stroke="#eee"/><text x="' + xd + '" y="' + (Y1 + 16) + '" font-size="10" fill="#888" text-anchor="middle">' + ((i % 2 === 0 && dayDiff(g, d) >= 10) || ds === BCFG.goalDate ? md(d) : '') + '</text>';
+    });
+    // 目標の線
+    var sy = it.dir === 'keep' ? it.goal : L[0][it.key];
+    s += '<line x1="' + x(L[0].date) + '" y1="' + y(sy) + '" x2="' + x(BCFG.goalDate) + '" y2="' + y(it.goal) + '" stroke="#d6337f" stroke-width="2" stroke-dasharray="5 4"/>';
+    s += '<text x="' + (x(BCFG.goalDate) - 2) + '" y="' + (y(it.goal) + (it.dir === 'down' ? 14 : -6)) + '" font-size="11" fill="#d6337f" font-weight="700" text-anchor="end">目標 ' + nfix(it.goal, it.key) + esc(it.unit) + '</text>';
+    // 実際の値
+    var pts = L.map(function (m) { return x(m.date).toFixed(1) + ',' + y(m[it.key]).toFixed(1); }).join(' ');
+    if (L.length > 1) s += '<polyline points="' + pts + '" fill="none" stroke="#1f6fb5" stroke-width="2.5"/>';
+    L.forEach(function (m, i) {
+      var xx = x(m.date), yy = y(m[it.key]);
+      s += '<circle cx="' + xx + '" cy="' + yy + '" r="4.5" fill="#1f6fb5" stroke="#fff" stroke-width="1.5"/>';
+      s += '<text x="' + xx + '" y="' + (yy - 9) + '" font-size="11" font-weight="700" fill="#1f6fb5" text-anchor="' + (i === 0 ? 'start' : 'middle') + '">' + nfix(m[it.key], it.key) + '</text>';
+    });
+    s += '</svg>';
+    return s + '<div class="cap">点線＝目標の線（' + esc(it.why) + '）　● ＝測った値' + (it.dir === 'down' ? '。点線より下なら順調' : '。点線より上なら順調') + '</div>';
+  }
+  function openBodyAll() {
+    var L = bList().slice().reverse(), cols = [['weight', '体重'], ['fatPct', '体脂肪率'], ['fatMass', '体脂肪量'], ['muscle', '筋肉量'], ['visceral', '内臓脂肪'], ['bmr', '基礎代謝'], ['score', '点数']];
+    var h = '<h3>これまでの測定（InBody）</h3><div class="plan">新しい順。' + esc(BCFG.every) + 'に測った結果</div><div style="overflow-x:auto"><table class="pace"><tr><th>日</th>' + cols.map(function (c) { return '<th>' + c[1] + '</th>'; }).join('') + '</tr>';
+    L.forEach(function (m) { h += '<tr><td>' + md(parseDate(m.date)) + '</td>' + cols.map(function (c) { return '<td>' + nfix(m[c[0]], c[0]) + '</td>'; }).join('') + '</tr>'; });
+    h += '</table></div><div style="font-size:12px;color:#666;margin-top:8px">単位：体重・体脂肪量・筋肉量はkg、体脂肪率は%、基礎代謝はkcal、内臓脂肪はレベル、点数は100点満点。目標を変えたいときは、Claude に「体の目標を○○にして」と言ってください。</div><button class="sub2" id="s-close">閉じる</button>';
+    $('sheet').innerHTML = h; $('sheet-bg').classList.remove('hide'); $('s-close').onclick = closeSheet;
   }
 
   // ---- 入力の画面 ----
@@ -550,14 +726,20 @@
   $('all-b').onclick = function (e) { var tr = e.target.closest('tr'); if (!tr) return; view = +tr.dataset.w; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('b-copy').onclick = function () { copyText(exportText()); };
   $('b-restore').onclick = openRestore;
+  $('body').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.bt) { bodyTab = b.dataset.bt; render(); return; }
+    if (b.id === 'b-bodyall') openBodyAll();
+  };
   $('sheet-bg').onclick = function (e) { if (e.target === this) { closeSheet(); return; } if (e.target.dataset && e.target.dataset.img) openZoom(e.target.dataset.img); };
   $('zoom-img').onclick = function (e) { e.stopPropagation(); this.classList.toggle('big'); $('zoom').classList.toggle('bm', this.classList.contains('big')); $('zoom-tip').textContent = this.classList.contains('big') ? 'もう一度触ると、元の大きさに戻ります' : '写真を触ると、もっと大きくなります'; };
   $('zoom').onclick = closeZoom;
   $('zoom-x').onclick = closeZoom;
   $('rules').innerHTML = PLAN.rules.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('');
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { render(); loadRemote(); } });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { render(); loadRemote(); loadBody(); } });
   render();
   loadRemote();
+  loadBody();
 })();
 </script>
 </body>
