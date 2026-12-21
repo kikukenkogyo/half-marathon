@@ -100,6 +100,13 @@
   .party i { position: absolute; top: -12px; width: 7px; height: 12px; border-radius: 2px; animation: fall 2.6s ease-in 2 forwards; opacity: 0; }
   @keyframes fall { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(110px) rotate(540deg); opacity: 0; } }
   .pbmark { display: inline-block; font-size: 11px; font-weight: 800; color: #6b4e00; background: #ffd54f; border-radius: 999px; padding: 0 7px; margin-left: 4px; vertical-align: 1px; }
+  .btog { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; }
+  .btog .bt1 { flex: 1; min-width: 0; }
+  .btog .bt1 b { font-size: 15px; }
+  .btog .bt2 { font-size: 12px; color: var(--sub); }
+  .btog .arw { font-size: 14px; color: var(--sub); transition: transform .2s; }
+  .btog.open .arw { transform: rotate(180deg); }
+  .bodyc.shut { padding: 11px 14px; }
   .bodyc .bh { display: flex; justify-content: space-between; align-items: baseline; }
   .bodyc .bh b { font-size: 16px; }
   .bodyc .bh span { font-size: 12px; color: var(--sub); }
@@ -462,7 +469,7 @@
   }
 
   // ---- 体の記録（InBody。body.json。2週間ごとに測った結果を Claude が足す） ----
-  var BCFG = PLAN.body, BKEY = 'hm-body-v1', body = [], bodyTab = 'weight';
+  var BCFG = PLAN.body, BKEY = 'hm-body-v1', body = [], bodyTab = 'weight', bodyOpen = false;   // ふだんは閉じておく（毎日のメニューをすぐ見られるように）
   try { body = JSON.parse(localStorage.getItem(BKEY)) || []; } catch (e) { body = []; }
   if (!Array.isArray(body)) body = [];
   function loadBody() {
@@ -558,8 +565,11 @@
       if (!adv.length) adv.push('目標の線より良いペースです。このまま続ければ ' + md(goalD) + ' に目標に届きます。');
     }
     var tabs = BCFG.items.map(function (it) { return '<button data-bt="' + it.key + '"' + (it.key === bodyTab ? ' class="on"' : '') + '>' + esc(it.name) + '</button>'; }).join('');
-    box.innerHTML =
-      '<div class="bh"><b>💪 体の記録（InBody）</b><span>' + esc(BCFG.every) + '</span></div>' +
+    box.classList.toggle('shut', !bodyOpen);
+    var tog = '<button class="btog' + (bodyOpen ? ' open' : '') + '" id="b-btog" aria-expanded="' + bodyOpen + '"><div class="bt1"><b>💪 体の記録（InBody）</b> <span class="pill lv-' + all + '">' + LV[all] + '</span><div class="bt2">体重 ' + nfix(last.weight, 'weight') + 'kg・体脂肪率 ' + nfix(last.fatPct, 'fatPct') + '%' + (nx ? '・次の測定 ' + md(nx) : '') + '</div></div><span class="arw">▼</span></button>';
+    if (!bodyOpen) { box.innerHTML = tog; return; }
+    box.innerHTML = tog +
+      '<div class="bh" style="margin-top:8px"><span>' + esc(BCFG.every) + 'に測る</span><span></span></div>' +
       '<div class="verdict lv-' + all + '">' + esc(head) + (subTxt ? '<small>' + esc(subTxt) + '</small>' : '') + '</div>' +
       '<div class="bnext">' + (nx ? '次の測定 ' + md(nx) + '（あと' + dayDiff(nx, t) + '日）・' : '') + '最後の測定 ' + md(goalD) + '・測った回数 ' + L.length + '回</div>' +
       '<table class="bt"><tr><th style="text-align:left">項目</th><th>今' + (prev ? '（前回から）' : '') + '</th><th>' + (nx ? md(nx) + 'の目安' : '') + '</th><th>' + md(goalD) + 'の目標</th><th>判定</th></tr>' + rows + '</table>' +
@@ -728,6 +738,7 @@
   $('b-restore').onclick = openRestore;
   $('body').onclick = function (e) {
     var b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'b-btog') { bodyOpen = !bodyOpen; render(); return; }
     if (b.dataset.bt) { bodyTab = b.dataset.bt; render(); return; }
     if (b.id === 'b-bodyall') openBodyAll();
   };
