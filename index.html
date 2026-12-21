@@ -134,6 +134,10 @@
   .runlink b { font-size: 15px; }
   .advice { font-size: 14px; margin-top: 10px; }
   .advice li { margin: 3px 0; }
+  .ptr { position: fixed; top: 0; left: 0; right: 0; z-index: 25; display: flex; justify-content: center; pointer-events: none; transform: translateY(-60px); }
+  .ptr div { margin-top: calc(8px + env(safe-area-inset-top)); background: #222; color: #fff; font-size: 13px; font-weight: 700; padding: 8px 16px; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+  .ptr .spin { display: inline-block; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   .hide { display: none !important; }
   .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
   .sheet { background: #fff; width: 100%; max-width: 560px; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); max-height: 92vh; overflow: auto; }
@@ -203,12 +207,13 @@
 
 <div class="sheet-bg hide" id="sheet-bg"><div class="sheet" id="sheet"></div></div>
 <div class="toast hide" id="toast"></div>
+<div class="ptr" id="ptr"><div id="ptr-t">↓ 引っぱって読み直す</div></div>
 <div class="zoom-bg hide" id="zoom"><img id="zoom-img" alt="マシンの画面の写真"></div>
 <button class="zoom-x hide" id="zoom-x" aria-label="閉じる">✕</button>
 <div class="zoom-tip hide" id="zoom-tip">写真を触ると、もっと大きくなります</div>
 
-<script>var APP_VER = '2026-12-21b';   // 画面やメニューを直したら、ここと ver.txt を同じ文字に変える（スマホが古い版を持っていても読み直す）</script>
-<script src="plan.js?v=2026-12-21b"></script>
+<script>var APP_VER = '2026-12-21c';   // 画面やメニューを直したら、ここと ver.txt を同じ文字に変える（スマホが古い版を持っていても読み直す）</script>
+<script src="plan.js?v=2026-12-21c"></script>
 <script>
 (function () {
   var PLAN = window.PLAN, KEY = 'hm-log-v1';
@@ -762,6 +767,32 @@
   loadRemote();
   loadBody();
   checkVer();
+
+  // ---- 画面を下に引っぱって読み直す（いちばん上で、指で下へ引いて離す） ----
+  (function () {
+    var y0 = null, dist = 0, busy = false, LIMIT = 80, bar = $('ptr'), txt = $('ptr-t');
+    function overlay() { return !$('sheet-bg').classList.contains('hide') || !$('zoom').classList.contains('hide'); }
+    function show(d) { bar.style.transition = 'none'; bar.style.transform = 'translateY(' + (Math.min(d, LIMIT + 20) - 60) + 'px)'; }
+    function hide() { bar.style.transition = 'transform .25s'; bar.style.transform = 'translateY(-60px)'; }
+    document.addEventListener('touchstart', function (e) {
+      if (busy || overlay() || window.scrollY > 0 || e.touches.length !== 1) { y0 = null; return; }
+      y0 = e.touches[0].clientY; dist = 0;
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (y0 == null) return;
+      dist = e.touches[0].clientY - y0;
+      if (dist <= 0 || window.scrollY > 0) { dist = 0; hide(); return; }
+      txt.textContent = dist >= LIMIT ? '↻ 離すと読み直します' : '↓ 引っぱって読み直す';
+      show(dist * 0.6 + 20);
+    }, { passive: true });
+    document.addEventListener('touchend', function () {
+      if (y0 == null) return; y0 = null;
+      if (dist < LIMIT) { hide(); return; }
+      busy = true; txt.innerHTML = '<span class="spin">↻</span> 読み直しています…'; show(LIMIT);
+      // 新しい版の画面と、記録をまとめて取り直す（URLを変えると、スマホが取っておいた古い画面を使わない）
+      setTimeout(function () { location.replace(location.pathname + '?v=' + Date.now()); }, 250);
+    });
+  })();
 })();
 </script>
 </body>
