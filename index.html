@@ -207,7 +207,8 @@
 <button class="zoom-x hide" id="zoom-x" aria-label="閉じる">✕</button>
 <div class="zoom-tip hide" id="zoom-tip">写真を触ると、もっと大きくなります</div>
 
-<script src="plan.js"></script>
+<script>var APP_VER = '2026-12-21b';   // 画面やメニューを直したら、ここと ver.txt を同じ文字に変える（スマホが古い版を持っていても読み直す）</script>
+<script src="plan.js?v=2026-12-21b"></script>
 <script>
 (function () {
   var PLAN = window.PLAN, KEY = 'hm-log-v1';
@@ -747,10 +748,20 @@
   $('zoom').onclick = closeZoom;
   $('zoom-x').onclick = closeZoom;
   $('rules').innerHTML = PLAN.rules.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('');
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { render(); loadRemote(); loadBody(); } });
+  // 新しい版が出ていたら読み直す（スマホは古いページを最大10分取っておくため）
+  function checkVer() {
+    if (!window.fetch) return;
+    fetch('ver.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (v) {
+      v = v.trim(); if (!v || v === APP_VER) return;
+      var m = /[?&]v=([^&]+)/.exec(location.search); if (m && decodeURIComponent(m[1]) === v) return;   // 読み直しても古いままなら、くり返さない
+      location.replace(location.pathname + '?v=' + encodeURIComponent(v));
+    }).catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { render(); loadRemote(); loadBody(); checkVer(); } });
   render();
   loadRemote();
   loadBody();
+  checkVer();
 })();
 </script>
 </body>
