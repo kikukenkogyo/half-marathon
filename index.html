@@ -43,6 +43,11 @@
   .item.none { opacity: .55; }
   .tag { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 4px; padding: 0 6px; margin-left: 6px; vertical-align: 2px; color: #fff; background: var(--blue); }
   .tag.rest { background: #888; }
+  /* 外で走った記録（ランニングマシンと見分ける） */
+  .item.outd { background: linear-gradient(100deg, #dff5e3, #e3f2fd); border-left: 7px solid #1b8a4b; padding-left: 9px; }
+  .item.outd .chk { background: #1b8a4b; border-color: #1b8a4b; }
+  .item.outd .dn { color: #17703d; }
+  .outtag { display: table; font-size: 13px; font-weight: 700; color: #fff; background: #1b8a4b; border-radius: 6px; padding: 1px 9px; margin-bottom: 3px; }
   .add { display: block; width: 100%; padding: 13px; border: 2px dashed #bbb; background: none; border-radius: 14px; font: inherit; font-weight: 700; color: var(--sub); margin-bottom: 10px; }
   .total { display: flex; justify-content: space-between; align-items: baseline; }
   .total b { font-size: 22px; }
@@ -212,8 +217,8 @@
 <button class="zoom-x hide" id="zoom-x" aria-label="閉じる">✕</button>
 <div class="zoom-tip hide" id="zoom-tip">写真を触ると、もっと大きくなります</div>
 
-<script>var APP_VER = '2026-12-21c';   // 画面やメニューを直したら、ここと ver.txt を同じ文字に変える（スマホが古い版を持っていても読み直す）</script>
-<script src="plan.js?v=2026-12-21c"></script>
+<script>var APP_VER = '2026-12-31a';   // 画面やメニューを直したら、ここと ver.txt を同じ文字に変える（スマホが古い版を持っていても読み直す）</script>
+<script src="plan.js?v=2026-12-31a"></script>
 <script>
 (function () {
   var PLAN = window.PLAN, KEY = 'hm-log-v1';
@@ -382,6 +387,8 @@
     return typeof r.speed === 'number' ? r.speed.toFixed(1) + 'km/h' : '';
   }
   function thumb(d) { return d && d.img ? '<img class="th" src="' + esc(d.img) + '" data-img="' + esc(d.img) + '" alt="写真" loading="lazy">' : ''; }
+  function outTag(r) { return r && r.outdoor ? '<span class="outtag">🌳 外で走った</span>' : ''; }
+  function outText(r) { return speedText(r); }   // 距離は下の行に出るので、ここは速さだけ
   function grandTotal() {
     var km = 0, est = false, count = 0;
     for (var i = 0; i < N; i++) { var x = weekTotal(i); km += x.km; est = est || x.est; count += x.count; }
@@ -406,17 +413,17 @@
     var h = '';
     ['long', 'pace', 'easy'].forEach(function (k) {
       var p = w[k], d = l[k], sub = planSub(w, k), tags = '';
-      if (p && p.out) tags += '<span class="tag">外で走る</span>';
+      if (p && p.out && !(d && d.outdoor)) tags += '<span class="tag">外で走る</span>';
       if (p && p.rest) tags += '<span class="tag rest">休む週</span>';
       if (!p) { h += '<div class="item none"><div class="chk" style="border-style:dashed"></div><div class="bd"><div class="nm">' + MENU[k].mark + ' ' + MENU[k].name + '</div><div class="mn">なし</div></div></div>'; return; }
-      h += '<button class="item' + (d ? ' done' : '') + '" data-k="' + k + '"' + (d && d.photo ? ' data-r="' + esc(d.id) + '"' : '') + '><div class="chk">' + (d ? '✓' : '') + '</div><div class="bd">' +
-        '<div class="nm">' + MENU[k].mark + ' ' + MENU[k].name + tags + '</div><div class="mn">' + esc(planText(w, k)) + '</div>' +
+      h += '<button class="item' + (d ? ' done' : '') + (d && d.outdoor ? ' outd' : '') + '" data-k="' + k + '"' + (d && d.photo ? ' data-r="' + esc(d.id) + '"' : '') + '><div class="chk">' + (d ? '✓' : '') + '</div><div class="bd">' +
+        outTag(d) + '<div class="nm">' + MENU[k].mark + ' ' + MENU[k].name + tags + '</div><div class="mn">' + esc(d && d.outdoor && speedText(d) ? outText(d) : planText(w, k)) + '</div>' +
         (d ? '<div class="dn">' + esc(recLine(d)) + '</div>' : (sub ? '<div class="nm" style="font-weight:400">' + esc(sub) + '</div>' : '')) + '</div>' + thumb(d) + '</button>';
     });
     l.extra.forEach(function (d) {
       var at = d.photo ? 'data-r="' + esc(d.id) + '"' : 'data-k="' + d.lk + '"' + (d.li != null ? ' data-i="' + d.li + '"' : '');
-      var mn = d.photo && speedText(d) ? speedText(d) + ' × ' + minText(d) : PLAN.extra.label;
-      h += '<button class="item done" ' + at + '><div class="chk">✓</div><div class="bd"><div class="nm">' +
+      var mn = d.outdoor && speedText(d) ? outText(d) : d.photo && speedText(d) ? speedText(d) + ' × ' + minText(d) : PLAN.extra.label;
+      h += '<button class="item done' + (d.outdoor ? ' outd' : '') + '" ' + at + '><div class="chk">✓</div><div class="bd">' + outTag(d) + '<div class="nm">' +
         (d.photo && d.menu !== 'extra' ? MENU[d.menu].mark + ' ' + MENU[d.menu].name + '（この週2回目）' : MENU.extra.mark + ' ' + MENU.extra.name) +
         '</div><div class="mn">' + esc(mn) + '</div><div class="dn">' + esc(recLine(d)) + '</div></div>' + thumb(d) + '</button>';
     });
@@ -662,10 +669,10 @@
   function openPhoto(id) {
     var r = null; remote.forEach(function (x) { if (x && x.id === id) r = x; }); if (!r) return;
     var k = MENU[r.menu] ? r.menu : 'extra';
-    $('sheet').innerHTML = '<h3>' + MENU[k].mark + ' ' + MENU[k].name + '</h3><div class="plan">写真から付けた記録 📷' + (pbOf(r.id) ? '<span class="pbmark">🏆 自己ベスト（' + esc(pbText(pbOf(r.id))) + '）</span>' : '') + '</div>' +
+    $('sheet').innerHTML = outTag(r) + '<h3>' + MENU[k].mark + ' ' + MENU[k].name + '</h3><div class="plan">写真から付けた記録 📷' + (pbOf(r.id) ? '<span class="pbmark">🏆 自己ベスト（' + esc(pbText(pbOf(r.id))) + '）</span>' : '') + '</div>' +
       '<table class="pace"><tr><th>走った日</th><th>時間</th><th>距離</th><th>速さ</th>' + (r.kcal ? '<th>カロリー</th>' : '') + '</tr><tr><td>' + md(parseDate(r.date)) + '</td><td>' + esc(minText(r)) + '</td><td>' + esc(r.km) + 'km</td><td>' + esc(speedText(r)) + '</td>' + (r.kcal ? '<td>' + esc(r.kcal) + 'kcal</td>' : '') + '</tr></table>' +
       (r.memo ? '<div style="margin-top:10px;font-size:14px">メモ：' + esc(r.memo) + '</div>' : '') +
-      (r.img ? '<img class="shot" src="' + esc(r.img) + '" data-img="' + esc(r.img) + '" alt="マシンの画面の写真"><div style="font-size:12px;color:#666;margin-top:4px">写真を触ると大きく見えます</div>' : '') +
+      (r.img ? '<img class="shot" src="' + esc(r.img) + '" data-img="' + esc(r.img) + '" alt="' + (r.outdoor ? '時計' : 'マシン') + 'の画面の写真"><div style="font-size:12px;color:#666;margin-top:4px">写真を触ると大きく見えます</div>' : '') +
       '<div style="font-size:13px;color:#666;margin:12px 0 4px">直したい・消したいときは、Claude に「' + md(parseDate(r.date)) + 'の記録を直して」と言ってください。</div><button class="sub2" id="s-close">閉じる</button>';
     $('sheet-bg').classList.remove('hide');
     $('s-close').onclick = closeSheet;
